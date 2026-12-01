@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Verify certificate | Septaneuron</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/css/lms.css') }}"></head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:16px">
+<main class="lms-card" style="max-width:480px;width:100%;text-align:center">
+    <p class="lms-kicker">Septaneuron &middot; Certificate verification</p>
+    {% if row and not row.revoked %}
+    <h1 class="lms-h1" style="color:#22c55e">&#10004; Valid certificate</h1>
+    <p><strong style="font-size:1.25em">{{ row.full_name }}</strong></p>
+    <p>Successfully completed the internship in <strong>{{ row.domain_name }}</strong></p>
+    {% if duration %}<p class="lms-muted">{{ duration }}</p>{% endif %}
+    <p class="lms-muted">Certificate ID: {{ row.code }}</p>
+    {% elif row %}
+    <h1 class="lms-h1" style="color:#ef4444">&#10008; Certificate revoked</h1><p class="lms-muted">ID: {{ row.code }}</p>
+    {% elif code %}
+    <h1 class="lms-h1" style="color:#ef4444">&#10008; Not found</h1><p class="lms-muted">No certificate matches this code.</p>
+    {% else %}
+    <h1 class="lms-h1">Verify a certificate</h1>
+    {% endif %}
+    <form method="post" action="{{ url_for('certs_public.verify_form') }}" class="lms-form" style="margin-top:18px">
+        <label>Certificate ID<input name="code" placeholder="SEPT-XXXX-XXXX" maxlength="32" required></label>
+        <button class="lms-btn" type="submit">Verify</button>
+    </form>
+</main></body></html>
