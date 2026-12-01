@@ -28,6 +28,9 @@ app.register_blueprint(lms_bp)
 from lms.api_routes import api_bp  # noqa: E402
 app.register_blueprint(api_bp)
 
+from lms.certs import pub as certs_pub  # noqa: E402
+app.register_blueprint(certs_pub)
+
 # Normal pages routes
 @app.route('/')
 def home():

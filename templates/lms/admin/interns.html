@@ -4,7 +4,9 @@
         <p class="lms-kicker">Interns</p>
         <h1 class="lms-h1">Manage interns</h1>
         <p class="lms-sub">Every new account gets its own unique temporary password, emailed to the intern. They must choose their own on first sign-in.</p>
-    </div>{{ domain_picker(domains, domain_id, url_for('lms.admin_interns')) }}</div>
+    </div>
+    <div class="lms-row">{{ domain_picker(domains, domain_id, url_for('lms.admin_interns')) }}<a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('lms.admin_certs', domain=domain_id or '') }}">Certificates</a></div>
+</div>
 
 <div class="lms-grid lms-grid--2" style="margin-bottom:34px">
     <div class="lms-card">
