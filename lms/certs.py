@@ -121,8 +121,8 @@ def _signers(domain_id):
 @admin_required
 def admin_certs():
     user = current_user()
-    domain_id = scope_domain(request.args)
     domains = _domains_for(user)
+    domain_id = scope_domain(request.args) or (domains[0]["id"] if domains else None)
     interns, signers, certs = [], [], []
     if domain_id:
         interns, signers, certs = supa.parallel(
