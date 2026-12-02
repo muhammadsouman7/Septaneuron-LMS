@@ -14,7 +14,7 @@ from .auth import admin_domain_ids, admin_required, current_user, login_required
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"            # no 0/O/1/I, so codes are easy to read out
 CEO_NAME = os.environ.get("CERT_CEO_NAME", "Anas Waqas")  # left signatory (fixed)
 CEO_TITLE = os.environ.get("CERT_CEO_TITLE", "CEO & Co-founder")
-SIGNER_TITLE = os.environ.get("CERT_SIGNER_TITLE", "Co-founder")   # right signatory designation
+SIGNER_TITLE = os.environ.get("CERT_SIGNER_TITLE", "Program Director")  # right signatory designation
 CEO_SIG = "signatures/ceo.png"
 SIG_READ_LIMIT = 700_000
 
@@ -55,13 +55,13 @@ def _sig(path):
 
 
 def build_pdf(row):
-    left, right = supa.parallel(lambda: _sig(CEO_SIG), lambda: _sig(row.get("signer_sig")))
+    right = _sig(row.get("signer_sig"))
     data = {"name": row["full_name"], "domain": row["domain_name"], "duration": duration_text(row),
-            "left_name": CEO_NAME, "left_title": CEO_TITLE,
-            "right_name": row.get("signer_name") or "", "right_title": row.get("signer_title") or SIGNER_TITLE,
+            "left_title": "",
+            "right_title": SIGNER_TITLE,
             "code": row["code"], "verify_url": url_for("certs_public.verify", code=row["code"], _external=True)}
     return certrender.render_pdf(os.path.join(current_app.root_path, "static", "assets", "certificate-template.png"),
-                                 certrender.load_layout(), data, left_sig=left, right_sig=right)
+                                 certrender.load_layout(), data, right_sig=right)
 
 
 # ------------------------------------------------------------------ signatures
@@ -158,9 +158,6 @@ def admin_cert_issue():
     if (not signer or not signer["is_active"] or not signer.get("signature_path") or not supa.select(
             "domain_admins", filters={"domain_id": domain_id, "user_id": signer["id"]}, columns="user_id", limit=1)):
         flash("Pick a signer of this domain who has uploaded a signature.", "error")
-        return back
-    if not _sig(CEO_SIG):
-        flash(f"Upload {CEO_NAME}'s signature first (Signature page, super admin).", "error")
         return back
     wanted = {i for i in (_uuid(v) for v in request.form.getlist("intern_ids")) if i}
     have = {c["user_id"] for c in supa.select("certificates", filters={"domain_id": domain_id}, columns="user_id")}

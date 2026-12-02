@@ -1,22 +1,18 @@
 {
-  "ref_size": [691, 488],
-  "fonts": {
-    "script": "fonts/GreatVibes-Regular.ttf",
-    "sans": "fonts/Carlito-Regular.ttf",
-    "sans_bold": "fonts/Carlito-Bold.ttf"
-  },
-  "elements": {
-    "name":       {"box": [140, 184, 550, 232], "font": "script",    "color": "#FFFFFF", "align": "center", "max_size": 42, "dy": 3},
-    "domain":     {"box": [150, 272, 540, 294], "font": "sans_bold", "color": "#07C0CD", "align": "center", "max_size": 16},
-    "duration":   {"box": [150, 364, 540, 378], "font": "sans_bold", "color": "#FFFFFF", "align": "center", "max_size": 8,
-                   "prefix": {"text": "Internship Duration: ", "font": "sans_bold", "color": "#A9B8C4"}},
-    "left_sig":   {"box": [88, 374, 214, 408]},
-    "left_name":  {"box": [78, 414, 240, 428],  "font": "sans_bold", "color": "#FFFFFF", "align": "center", "max_size": 9},
-    "left_title": {"box": [83, 430, 237, 442],  "font": "sans_bold", "color": "#07C0CD", "align": "center", "max_size": 7},
-    "qr":         {"box": [318, 388, 372, 442]},
-    "right_sig":  {"box": [468, 374, 594, 408]},
-    "right_name": {"box": [430, 414, 632, 428], "font": "sans_bold", "color": "#FFFFFF", "align": "center", "max_size": 9},
-    "right_title":{"box": [453, 430, 608, 442], "font": "sans_bold", "color": "#07C0CD", "align": "center", "max_size": 7},
-    "cert_code":  {"box": [200, 472, 490, 485], "font": "sans",      "color": "#8FA6B3", "align": "center", "max_size": 6.5}
-  }
+    "ref_size": [2296, 1623],
+    "fonts": {
+        "script": "fonts/GreatVibes-Regular.ttf",
+        "sans": "fonts/Carlito-Regular.ttf",
+        "sans_bold": "fonts/Carlito-Bold.ttf"
+    },
+    "elements": {
+        "name": { "box": [865, 668, 1915, 800], "font": "script", "color": "#0A0A5C", "align": "center", "max_size": 120, "dy": 8 },
+        "domain": { "box": [830, 905, 1950, 985], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 56 },
+        "duration": { "box": [595, 1325, 1210, 1380], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 36 },
+        "left_title": { "box": [595, 1398, 1210, 1430], "font": "sans", "color": "#555555", "align": "center", "max_size": 26 },
+        "right_sig": { "box": [1360, 1275, 1880, 1382] },
+        "right_title": { "box": [1312, 1398, 1928, 1430], "font": "sans", "color": "#555555", "align": "center", "max_size": 26 },
+        "qr": { "box": [2008, 1165, 2204, 1360] },
+        "cert_code": { "box": [1975, 1535, 2270, 1600], "font": "sans_bold", "color": "#FFFFFF", "align": "left", "max_size": 36 }
+    }
 }

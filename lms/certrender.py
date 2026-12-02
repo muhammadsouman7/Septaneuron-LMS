@@ -103,12 +103,23 @@ def _draw_qr(c, el, url, sx, sy, H):
                 c.rect(left + pad + k * cell, top + side - pad - (r + 1) * cell, cell + .15, cell + .15, stroke=0, fill=1)
 
 
+def _dark_ink(png_bytes, color=(10, 10, 92)):
+    """Signatures are stored as white ink (for the old dark design). Recolour the ink navy so it shows on the light template."""
+    from PIL import Image
+    img = Image.open(io.BytesIO(png_bytes)).convert("RGBA")
+    out = Image.new("RGBA", img.size, color + (0,))
+    out.putalpha(img.getchannel("A"))
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def _draw_image(c, el, png_bytes, sx, sy, H):
     if not png_bytes:
         return
     x0, y0, x1, y1 = el["box"]
     bw, bh = (x1 - x0) * sx, (y1 - y0) * sy
-    img = ImageReader(io.BytesIO(png_bytes))
+    img = ImageReader(io.BytesIO(_dark_ink(png_bytes)))
     iw, ih = img.getSize()
     k = min(bw / iw, bh / ih)
     w, h = iw * k, ih * k
@@ -132,7 +143,7 @@ def render_pdf(template_path, layout, data, *, base_dir=HERE, left_sig=None, rig
         if key in els:
             _draw_text(c, els[key], data.get(field, ""), layout, base_dir, sx, sy, H)
     if "cert_code" in els:
-        _draw_text(c, els["cert_code"], f"CERTIFICATE ID: {data['code']}", layout, base_dir, sx, sy, H)
+        _draw_text(c, els["cert_code"], data["code"], layout, base_dir, sx, sy, H)
     if "qr" in els:
         _draw_qr(c, els["qr"], data["verify_url"], sx, sy, H)
     if "left_sig" in els:

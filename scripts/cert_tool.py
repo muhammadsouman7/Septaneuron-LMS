@@ -47,8 +47,7 @@ def cmd_show():
 def _sample_data():
     code = "SEPT-7K2M-9QXP"
     return dict(name="Muhammad Souman", domain="Web Development", duration="14 December 2026 \u2013 13 February 2027",
-                left_name="Anas Waqas", left_title="CEO & Co-founder", right_name="Domain Admin Name",
-                right_title="Co-founder", code=code, verify_url=f"https://septaneuron.com/verify/{code}")
+                                left_title="", right_title="Program Director", code=code, verify_url=f"https://septaneuron.com/verify/{code}")
 
 
 def _fake_sig(shift):

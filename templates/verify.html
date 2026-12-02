@@ -1,25 +1,75 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Verify certificate | Septaneuron</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='assets/css/lms.css') }}"></head>
-<body style="display:grid;place-items:center;min-height:100vh;padding:16px">
-<main class="lms-card" style="max-width:480px;width:100%;text-align:center">
-    <p class="lms-kicker">Septaneuron &middot; Certificate verification</p>
-    {% if row and not row.revoked %}
-    <h1 class="lms-h1" style="color:#22c55e">&#10004; Valid certificate</h1>
-    <p><strong style="font-size:1.25em">{{ row.full_name }}</strong></p>
-    <p>Successfully completed the internship in <strong>{{ row.domain_name }}</strong></p>
-    {% if duration %}<p class="lms-muted">{{ duration }}</p>{% endif %}
-    <p class="lms-muted">Certificate ID: {{ row.code }}</p>
+{% extends "base.html" %} {% block title %}Verify Certificate | Septaneuron{% endblock %} {% block meta %}
+<meta name="robots" content="noindex, nofollow">{% endblock %} {% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/css/verify.css') }}">{% endblock %} {% block content %}
+<div class="vf-ambient" aria-hidden="true">
+    <div class="vf-grid"></div>
+    <div class="vf-orb vf-orb--a"></div>
+    <div class="vf-orb vf-orb--b"></div>
+</div>
+
+<main class="vf-wrap">
+    <span class="vf-kicker">Septaneuron / Certificate verification</span> {% if row and not row.revoked %}
+    <h1 class="vf-title">Certificate <em>verified.</em></h1>
+    <p class="vf-lead">This certificate was issued by Septaneuron and is valid.</p>
+
+    <section class="vf-card vf-card--ok">
+        <div class="vf-status vf-status--ok"><i class="fa-solid fa-circle-check"></i> Valid certificate</div>
+
+        <div class="vf-field">
+            <span class="vf-label">Awarded to</span>
+            <strong class="vf-name">{{ row.full_name }}</strong>
+        </div>
+
+        <div class="vf-details">
+            <div class="vf-field">
+                <span class="vf-label">Internship domain</span>
+                <span class="vf-value">{{ row.domain_name }}</span>
+            </div>
+            {% if row.starts_on and row.ends_on %}
+            <div class="vf-field">
+                <span class="vf-label">Internship period</span>
+                <span class="vf-value">{{ duration }}</span>
+            </div>
+            <div class="vf-field">
+                <span class="vf-label">Start date</span>
+                <span class="vf-value">{{ row.starts_on[:10] }}</span>
+            </div>
+            <div class="vf-field">
+                <span class="vf-label">End date</span>
+                <span class="vf-value">{{ row.ends_on[:10] }}</span>
+            </div>
+            {% endif %}
+            <div class="vf-field vf-field--wide">
+                <span class="vf-label">Certificate ID</span>
+                <span class="vf-value vf-mono">{{ row.code }}</span>
+            </div>
+        </div>
+    </section>
+
     {% elif row %}
-    <h1 class="lms-h1" style="color:#ef4444">&#10008; Certificate revoked</h1><p class="lms-muted">ID: {{ row.code }}</p>
+    <h1 class="vf-title">Certificate <em class="vf-bad">revoked.</em></h1>
+    <p class="vf-lead">This certificate is no longer valid.</p>
+    <section class="vf-card vf-card--bad">
+        <div class="vf-status vf-status--bad"><i class="fa-solid fa-circle-xmark"></i> Revoked</div>
+        <div class="vf-field"><span class="vf-label">Certificate ID</span><span class="vf-value vf-mono">{{ row.code }}</span></div>
+    </section>
+
     {% elif code %}
-    <h1 class="lms-h1" style="color:#ef4444">&#10008; Not found</h1><p class="lms-muted">No certificate matches this code.</p>
+    <h1 class="vf-title">Not <em class="vf-bad">found.</em></h1>
+    <p class="vf-lead">No certificate matches this code. Check the ID and try again.</p>
+    <div class="vf-status vf-status--bad"><i class="fa-solid fa-circle-xmark"></i> Not found</div>
+
     {% else %}
-    <h1 class="lms-h1">Verify a certificate</h1>
+    <h1 class="vf-title">Verify a <em>certificate.</em></h1>
+    <p class="vf-lead">Enter the Certificate ID printed at the bottom of the certificate, or scan its QR code.</p>
     {% endif %}
-    <form method="post" action="{{ url_for('certs_public.verify_form') }}" class="lms-form" style="margin-top:18px">
-        <label>Certificate ID<input name="code" placeholder="SEPT-XXXX-XXXX" maxlength="32" required></label>
-        <button class="lms-btn" type="submit">Verify</button>
+
+    <form method="post" action="{{ url_for('certs_public.verify_form') }}" class="vf-form">
+        <label for="vfCode">Certificate ID</label>
+        <div class="vf-form__row">
+            <input id="vfCode" name="code" placeholder="SEPT-XXXX-XXXX" maxlength="32" autocomplete="off" required>
+            <button type="submit">Verify <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
     </form>
-</main></body></html>
+</main>
+{% endblock %}
