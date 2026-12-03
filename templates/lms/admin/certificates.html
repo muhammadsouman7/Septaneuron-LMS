@@ -3,7 +3,7 @@
     <div>
         <p class="lms-kicker">Certificates</p>
         <h1 class="lms-h1">Issue certificates</h1>
-        <p class="lms-sub">Left signatory is always {{ ceo_name }}. Pick the domain admin who signs on the right, set the internship dates and tick the interns.</p>
+        <p class="lms-sub">Every certificate carries the company’s {{ signer_title }} signature. Set the internship dates and tick the interns.</p>
     </div>{{ domain_picker(domains, domain_id, url_for('lms.admin_certs')) }}</div>
 
 {% if not domain_id %}
@@ -14,29 +14,31 @@
     <div class="lms-card" style="margin-bottom:20px">
         <h2>Certificate details</h2>
         <div class="lms-grid lms-grid--2">
-            <label>Signed by (right side)
-                <select name="signer_id" required>
-                    {% for s in signers %}<option value="{{ s.id }}" {{ 'disabled' if not s.signature_path }}>{{ s.full_name }}{{ '' if s.signature_path else ' (no signature uploaded)' }}</option>{% endfor %}
-                </select>
-            </label>
-            <div class="lms-grid lms-grid--2">
-                <label>Internship start<input type="date" name="starts_on" required></label>
-                <label>Internship end<input type="date" name="ends_on" required></label>
-            </div>
+            <label>Internship start<input type="date" name="starts_on" required></label>
+            <label>Internship end<input type="date" name="ends_on" required></label>
         </div>
-        {% if not signers %}<p class="lms-muted">This domain has no active admin. Add one on the Team page.</p>{% endif %}
+        {% if not has_sig %}
+        <p class="lms-muted">The {{ signer_title }} signature is not uploaded yet.{% if me().role == 'super_admin' %} <a href="{{ url_for('lms.signature') }}">Upload it here</a>.{% else %} Ask the super admin to upload it before issuing certificates.{% endif %}</p>{% endif
+        %}
     </div>
 
     {% if interns %}
     <div class="lms-table-wrap">
         <table class="lms-table">
-            <thead><tr><th style="width:44px"><input type="checkbox" id="certAll" aria-label="Select all"></th><th>Intern</th><th>Certificate</th></tr></thead>
+            <thead>
+                <tr>
+                    <th style="width:44px"><input type="checkbox" id="certAll" aria-label="Select all"></th>
+                    <th>Intern</th>
+                    <th>Certificate</th>
+                </tr>
+            </thead>
             <tbody>
                 {% for i in interns %}{% set c = issued.get(i.id) %}
                 <tr>
                     <td>{% if not c %}<input type="checkbox" name="intern_ids" value="{{ i.id }}" class="certPick" aria-label="Select {{ i.full_name }}">{% endif %}</td>
                     <td class="lms-name">{{ i.full_name }}<small>{{ i.email }}</small></td>
-                    <td>{% if c %}<span class="lms-badge {{ 'lms-badge--bad' if c.revoked else 'lms-badge--good' }}">{{ 'Revoked' if c.revoked else 'Issued' }}</span> <small class="lms-muted">{{ c.code }}</small>{% else %}<span class="lms-badge">Not issued</span>{% endif %}</td>
+                    <td>{% if c %}<span class="lms-badge {{ 'lms-badge--bad' if c.revoked else 'lms-badge--good' }}">{{ 'Revoked' if c.revoked else 'Issued' }}</span> <small class="lms-muted">{{ c.code }}</small>{% else %}<span class="lms-badge">Not issued</span>{%
+                        endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -52,19 +54,27 @@
 <h2 style="margin:34px 0 12px">Issued ({{ certs|length }})</h2>
 <div class="lms-table-wrap">
     <table class="lms-table">
-        <thead><tr><th>Intern</th><th>Code</th><th>Signed by</th><th>Duration</th><th></th></tr></thead>
+        <thead>
+            <tr>
+                <th>Intern</th>
+                <th>Code</th>
+                <th>Duration</th>
+                <th></th>
+            </tr>
+        </thead>
         <tbody>
             {% for c in certs %}
             <tr>
                 <td class="lms-name">{{ c.full_name }}</td>
                 <td>{{ c.code }}</td>
-                <td>{{ c.signer_name or '—' }}</td>
                 <td class="lms-muted">{{ duration_text(c) or '—' }}</td>
                 <td>
                     <div class="lms-row">
                         {% if not c.revoked %}<a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('lms.cert_download', code=c.code) }}">PDF</a>{% endif %}
                         <a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('certs_public.verify', code=c.code) }}" target="_blank" rel="noopener">Verify page</a>
                         <form class="inline" method="post" action="{{ url_for('lms.admin_cert_revoke', code=c.code) }}" data-confirm="{{ 'Restore' if c.revoked else 'Revoke' }} this certificate?">{{ csrf() }}<button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">{{ 'Restore' if c.revoked else 'Revoke' }}</button></form>
+                        {% if c.revoked %}
+                        <form class="inline" method="post" action="{{ url_for('lms.admin_cert_delete', code=c.code) }}" data-confirm="Permanently delete this certificate? Its verify link will stop working.">{{ csrf() }}<button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">Delete</button></form>{% endif %}
                     </div>
                 </td>
             </tr>
@@ -74,7 +84,14 @@
 </div>
 {% endif %}
 <script>
-    (function () { var all = document.getElementById('certAll'); if (!all) return;
-        all.addEventListener('change', function () { document.querySelectorAll('.certPick').forEach(function (b) { b.checked = all.checked; }); }); })();
+    (function() {
+        var all = document.getElementById('certAll');
+        if (!all) return;
+        all.addEventListener('change', function() {
+            document.querySelectorAll('.certPick').forEach(function(b) {
+                b.checked = all.checked;
+            });
+        });
+    })();
 </script>
 {% endif %} {% endblock %}

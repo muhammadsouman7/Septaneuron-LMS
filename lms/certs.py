@@ -9,13 +9,11 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 
 from . import bp, certrender, supa
 from .admin_routes import _domains_for, interns_in, require_domain, scope_domain
-from .auth import admin_domain_ids, admin_required, current_user, login_required
+from .auth import admin_domain_ids, admin_required, current_user, login_required, super_required
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"            # no 0/O/1/I, so codes are easy to read out
-CEO_NAME = os.environ.get("CERT_CEO_NAME", "Anas Waqas")  # left signatory (fixed)
-CEO_TITLE = os.environ.get("CERT_CEO_TITLE", "CEO & Co-founder")
-SIGNER_TITLE = os.environ.get("CERT_SIGNER_TITLE", "Program Director")  # right signatory designation
-CEO_SIG = "signatures/ceo.png"
+SIGNER_TITLE = "HR Manager"            # signature ke neeche ye likha aayega
+HR_SIG = "signatures/hr.png"           # poori company ka ek hi signature
 SIG_READ_LIMIT = 700_000
 
 pub = Blueprint("certs_public", __name__)               # public: no login, outside /portal
@@ -55,7 +53,7 @@ def _sig(path):
 
 
 def build_pdf(row):
-    right = _sig(row.get("signer_sig"))
+    right = _sig(HR_SIG)
     data = {"name": row["full_name"], "domain": row["domain_name"], "duration": duration_text(row),
             "left_title": "",
             "right_title": SIGNER_TITLE,
@@ -64,15 +62,15 @@ def build_pdf(row):
                                  certrender.load_layout(), data, right_sig=right)
 
 
-# ------------------------------------------------------------------ signatures
+# ------------------------------------------------------------------ signature (one for the whole company)
 @bp.route("/account/signature", methods=["GET", "POST"])
-@admin_required
+@super_required
 def signature():
-    user = current_user()
     if request.method == "POST":
-        who = request.form.get("who", "me")
-        if who not in ("me", "ceo") or (who == "ceo" and user["role"] != "super_admin"):
-            abort(403)
+        if request.form.get("action") == "remove":
+            supa.remove_files([HR_SIG])
+            flash("Signature removed. Certificates cannot be issued until a new one is uploaded.", "warn")
+            return redirect(url_for("lms.signature"))
         upload = request.files.get("signature")
         if not upload or not upload.filename:
             flash("Choose a signature image first.", "error")
@@ -82,39 +80,19 @@ def signature():
             except ValueError as err:
                 flash(str(err), "error")
             else:
-                path = CEO_SIG if who == "ceo" else f"signatures/{user['id']}.png"
-                supa.upload(path, png, "image/png")
-                if who == "me":
-                    supa.update("users", {"signature_path": path}, filters={"id": user["id"]})
-                flash("Signature saved.", "success")
+                supa.upload(HR_SIG, png, "image/png")
+                flash("Signature saved. It now appears on every certificate.", "success")
         return redirect(url_for("lms.signature"))
-    has_ceo = bool(_sig(CEO_SIG)) if user["role"] == "super_admin" else False
-    return render_template("lms/admin/signature.html", has_mine=bool(user.get("signature_path")), has_ceo=has_ceo,
-                           ceo_name=CEO_NAME)
+    return render_template("lms/admin/signature.html", has_sig=bool(_sig(HR_SIG)), signer_title=SIGNER_TITLE)
 
 
-@bp.route("/account/signature/<who>.png")
-@admin_required
-def signature_image(who):
-    user = current_user()
-    if who == "ceo" and user["role"] == "super_admin":
-        path = CEO_SIG
-    elif who == "me":
-        path = user.get("signature_path")
-    else:
-        abort(404)
-    data = _sig(path)
+@bp.route("/account/signature.png")
+@super_required
+def signature_image():
+    data = _sig(HR_SIG)
     if not data:
         abort(404)
-    return send_file(io.BytesIO(data), mimetype="image/png")
-
-
-# ------------------------------------------------------------------ admin: issue / revoke
-def _signers(domain_id):
-    ids = [r["user_id"] for r in supa.select("domain_admins", filters={"domain_id": domain_id}, columns="user_id")]
-    if not ids:
-        return []
-    return supa.select("users", filters=[("id", "in", ids)], columns="id,full_name,signature_path,is_active", order="full_name.asc")
+    return send_file(io.BytesIO(data), mimetype="image/png", max_age=0)
 
 
 @bp.route("/admin/certificates")
@@ -123,15 +101,15 @@ def admin_certs():
     user = current_user()
     domains = _domains_for(user)
     domain_id = scope_domain(request.args) or (domains[0]["id"] if domains else None)
-    interns, signers, certs = [], [], []
+    interns, certs, has_sig = [], [], False
     if domain_id:
-        interns, signers, certs = supa.parallel(
+        interns, certs, has_sig = supa.parallel(
             lambda: interns_in(domain_id, "id,full_name,email,is_active", order="full_name.asc", active_only=True),
-            lambda: _signers(domain_id),
-            lambda: supa.select("certificates", filters={"domain_id": domain_id}, order="issued_at.desc"))
+            lambda: supa.select("certificates", filters={"domain_id": domain_id}, order="issued_at.desc"),
+            lambda: bool(_sig(HR_SIG)))
     return render_template("lms/admin/certificates.html", domains=domains, domain_id=domain_id, interns=interns,
-                           signers=[s for s in signers if s["is_active"]], certs=certs,
-                           issued={c["user_id"]: c for c in certs}, duration_text=duration_text, ceo_name=CEO_NAME)
+                           certs=certs, issued={c["user_id"]: c for c in certs}, duration_text=duration_text,
+                           has_sig=has_sig, signer_title=SIGNER_TITLE)
 
 
 @bp.route("/admin/certificates/issue", methods=["POST"])
@@ -153,11 +131,8 @@ def admin_cert_issue():
     if ends < starts:
         flash("The end date cannot be before the start date.", "error")
         return back
-    signer_id = _uuid(request.form.get("signer_id"))
-    signer = supa.one("users", id=signer_id) if signer_id else None
-    if (not signer or not signer["is_active"] or not signer.get("signature_path") or not supa.select(
-            "domain_admins", filters={"domain_id": domain_id, "user_id": signer["id"]}, columns="user_id", limit=1)):
-        flash("Pick a signer of this domain who has uploaded a signature.", "error")
+    if not _sig(HR_SIG):
+        flash("The HR signature has not been uploaded yet. Ask the super admin to add it first.", "error")
         return back
     wanted = {i for i in (_uuid(v) for v in request.form.getlist("intern_ids")) if i}
     have = {c["user_id"] for c in supa.select("certificates", filters={"domain_id": domain_id}, columns="user_id")}
@@ -169,8 +144,7 @@ def admin_cert_issue():
                 supa.insert("certificates", {
                     "code": new_code(), "user_id": intern["id"], "domain_id": domain_id,
                     "full_name": intern["full_name"], "domain_name": domain["name"],
-                    "signer_id": signer["id"], "signer_name": signer["full_name"], "signer_title": SIGNER_TITLE,
-                    "signer_sig": signer["signature_path"], "starts_on": starts.isoformat(), "ends_on": ends.isoformat()})
+                    "signer_title": SIGNER_TITLE, "signer_sig": HR_SIG, "starts_on": starts.isoformat(), "ends_on": ends.isoformat()})
                 made += 1
                 break
             except supa.SupabaseError:
@@ -190,6 +164,19 @@ def admin_cert_revoke(code):
     flash("Certificate restored." if row["revoked"] else "Certificate revoked.", "success")
     return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
 
+@bp.route("/admin/certificates/<code>/delete", methods=["POST"])
+@admin_required
+def admin_cert_delete(code):
+    row = supa.one("certificates", code=code.upper())
+    if not row:
+        abort(404)
+    require_domain(row["domain_id"])
+    if not row["revoked"]:
+        flash("Revoke the certificate first, then you can delete it.", "error")
+    else:
+        supa.delete("certificates", filters={"id": row["id"]})
+        flash("Certificate deleted. You can issue a fresh one for this intern.", "success")
+    return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
 
 # ------------------------------------------------------------------ intern + admin: list and download
 @bp.route("/certificates")

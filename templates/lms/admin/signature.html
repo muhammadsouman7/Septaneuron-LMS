@@ -2,30 +2,25 @@
 <div class="lms-head">
     <div>
         <p class="lms-kicker">Certificates</p>
-        <h1 class="lms-h1">Your signature</h1>
-        <p class="lms-sub">Upload a clear photo or scan of your signature (PNG or JPG, max 600 KB). The background is removed automatically and the ink is made white for the dark certificate.</p>
+        <h1 class="lms-h1">Certificate signature</h1>
+        <p class="lms-sub">This one signature is printed on every certificate of every domain, with the title “{{ signer_title }}” under it. Upload a clear photo or scan (PNG or JPG, max 600 KB). The background is removed automatically.</p>
     </div>
 </div>
-<div class="lms-grid lms-grid--2">
-    <div class="lms-card">
-        <h2>My signature</h2>
-        {% if has_mine %}<img src="{{ url_for('lms.signature_image', who='me') }}" alt="Your signature" style="max-width:100%;height:80px;object-fit:contain;background:#0b1a2a;border-radius:10px;padding:8px;margin:10px 0">{% else %}<p class="lms-muted">No signature uploaded yet.</p>{% endif %}
-        <form class="lms-form" method="post" enctype="multipart/form-data" action="{{ url_for('lms.signature') }}" data-once>
-            {{ csrf() }}<input type="hidden" name="who" value="me">
-            <label>Signature image<input type="file" name="signature" accept="image/png,image/jpeg" required></label>
-            <button class="lms-btn" type="submit">{{ 'Replace' if has_mine else 'Upload' }}</button>
-        </form>
-    </div>
-    {% if me().role == 'super_admin' %}
-    <div class="lms-card">
-        <h2>{{ ceo_name }} (left signatory)</h2>
-        {% if has_ceo %}<img src="{{ url_for('lms.signature_image', who='ceo') }}" alt="CEO signature" style="max-width:100%;height:80px;object-fit:contain;background:#0b1a2a;border-radius:10px;padding:8px;margin:10px 0">{% else %}<p class="lms-muted">Not uploaded yet. Certificates cannot be issued until this is set.</p>{% endif %}
-        <form class="lms-form" method="post" enctype="multipart/form-data" action="{{ url_for('lms.signature') }}" data-once>
-            {{ csrf() }}<input type="hidden" name="who" value="ceo">
-            <label>CEO signature image<input type="file" name="signature" accept="image/png,image/jpeg" required></label>
-            <button class="lms-btn" type="submit">{{ 'Replace' if has_ceo else 'Upload' }}</button>
-        </form>
-    </div>
+<div class="lms-card" style="max-width:560px">
+    <h2>{{ signer_title }} signature</h2>
+    {% if has_sig %}<img src="{{ url_for('lms.signature_image') }}?v={{ range(1, 10**9) | random }}" alt="Current signature" style="max-width:100%;height:80px;object-fit:contain;background:#0b1a2a;border-radius:10px;padding:8px;margin:10px 0">{% else
+    %}
+    <p class="lms-muted">No signature uploaded yet. Certificates cannot be issued until it is set.</p>{% endif %}
+    <form class="lms-form" method="post" enctype="multipart/form-data" action="{{ url_for('lms.signature') }}" data-once>
+        {{ csrf() }}
+        <label>Signature image<input type="file" name="signature" accept="image/png,image/jpeg" required></label>
+        <button class="lms-btn" type="submit">{{ 'Update signature' if has_sig else 'Upload signature' }}</button>
+    </form>
+    {% if has_sig %}
+    <form method="post" action="{{ url_for('lms.signature') }}" data-confirm="Remove the signature? New certificates cannot be issued until you upload another one." style="margin-top:12px">
+        {{ csrf() }}<input type="hidden" name="action" value="remove">
+        <button class="lms-btn lms-btn--ghost" type="submit">Remove signature</button>
+    </form>
     {% endif %}
 </div>
 {% endblock %}
