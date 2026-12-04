@@ -27,3 +27,4 @@ alter table public.certificates add column if not exists starts_on    date;
 alter table public.certificates add column if not exists ends_on      date;
 create index if not exists certificates_domain_idx on public.certificates (domain_id);
 alter table public.certificates enable row level security;
+alter table public.certificates add column if not exists letter_date date;

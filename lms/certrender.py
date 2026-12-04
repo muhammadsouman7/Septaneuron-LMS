@@ -193,3 +193,78 @@ def prepare_signature(raw, max_w=700, max_bytes=600_000):
     buf = io.BytesIO()
     out.save(buf, "PNG", optimize=True)
     return buf.getvalue()
+
+# ------------------------------------------------------------------ recommendation letter
+# Boxes are [x0, y0, x1, y1] in pixels of static/assets/recommendation-template.png (1414 x 2000, top-left origin).
+LETTER_LAYOUT = {
+    "ref_size": [1414, 2000],
+    "date": {"box": [80, 352, 760, 402], "font": "sans", "color": "#0A0A5C", "align": "left", "max_size": 32},
+    "body": [80, 505, 1334, 1305],
+    "sig": {"box": [80, 1385, 380, 1540]},
+    "title": {"box": [80, 1548, 600, 1598], "font": "sans_bold", "color": "#0A0A5C", "align": "left", "max_size": 34},
+    "code": {"box": [542, 1594, 872, 1630], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 26},
+    "qr": {"box": [637, 1679, 777, 1819]},
+}
+
+
+def _letter_paragraphs(d):
+    name, domain = d["name"], d["domain"]
+    period = f"from {d['start']} to {d['end']}" if d.get("start") and d.get("end") else "recently"
+    return [
+        f"This is to formally certify that <b>{name}</b> has successfully completed an Internship Program at "
+        f"Septaneuron as a <b>{domain} Intern</b>, spanning the period {period}.",
+        f"During the course of the internship, he/she consistently demonstrated strong technical aptitude and a "
+        f"proactive approach to learning. He/She exhibited a solid understanding of <b>{domain}</b> and quickly "
+        f"adapted to new tools and technologies. His/Her analytical skills, attention to detail, and "
+        f"problem-solving abilities contributed meaningfully to the tasks assigned.",
+        "He/She was an enthusiastic team player who collaborated effectively with colleagues and showed a positive "
+        "attitude toward feedback and continuous improvement. His/Her commitment, professionalism, and ability to "
+        "take initiative were evident throughout the internship.",
+        "We believe he/she has great potential and will be a valuable asset to any organization he/she chooses to "
+        "work with in the future. We highly recommend him/her for any professional opportunity he/she may pursue.",
+    ]
+
+
+def render_letter(template_path, data, *, sig=None, base_dir=HERE):
+    """data: name, domain, start, end, date, title, code (letter code), verify_url."""
+    from xml.sax.saxutils import escape
+    from reportlab.lib.enums import TA_JUSTIFY
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph
+
+    layout, L = load_layout(), LETTER_LAYOUT
+    W, H = A4
+    sx, sy = W / L["ref_size"][0], H / L["ref_size"][1]
+    reg, bold = _font(layout, "sans", base_dir), _font(layout, "sans_bold", base_dir)
+    pdfmetrics.registerFontFamily(reg, normal=reg, bold=bold, italic=reg, boldItalic=bold)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(W, H))
+    c.setTitle(f"Recommendation Letter {data.get('code', '')}")
+    if template_path and os.path.exists(template_path):
+        c.drawImage(template_path, 0, 0, W, H)
+    _draw_text(c, L["date"], data.get("date", ""), layout, base_dir, sx, sy, H)
+    _draw_text(c, L["title"], data.get("title", ""), layout, base_dir, sx, sy, H)
+    _draw_text(c, L["code"], data["code"], layout, base_dir, sx, sy, H)
+    _draw_qr(c, L["qr"], data["verify_url"], sx, sy, H)
+    _draw_image(c, L["sig"], sig, sx, sy, H)
+
+    safe = {k: escape(str(v or "")) for k, v in data.items()}
+    x0, y0, x1, y1 = L["body"]
+    bw, bh = (x1 - x0) * sx, (y1 - y0) * sy
+    size = 33 * sy
+    while True:                                                   # shrink until all paragraphs fit the body box
+        style = ParagraphStyle("lb", fontName=reg, fontSize=size, leading=size * 1.6, alignment=TA_JUSTIFY,
+                               textColor=_rgb("#1F2340"), spaceAfter=size * 0.8)
+        paras = [Paragraph(t, style) for t in _letter_paragraphs(safe)]
+        heights = [p.wrap(bw, bh)[1] for p in paras]
+        if sum(heights) + style.spaceAfter * (len(paras) - 1) <= bh or size < 8:
+            break
+        size -= 0.25
+    y = H - y0 * sy
+    for p, h in zip(paras, heights):
+        y -= h
+        p.drawOn(c, x0 * sx, y)
+        y -= style.spaceAfter
+    c.showPage()
+    c.save()
+    return buf.getvalue()

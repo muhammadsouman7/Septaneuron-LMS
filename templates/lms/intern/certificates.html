@@ -1,10 +1,16 @@
 {% extends 'lms/base.html' %} {% block title %}Certificates{% endblock %} {% block content %}
-<div class="lms-head"><div><p class="lms-kicker">Certificates</p><h1 class="lms-h1">My certificates</h1></div></div>
+<div class="lms-head">
+    <div>
+        <p class="lms-kicker">Certificates</p>
+        <h1 class="lms-h1">My certificates</h1>
+    </div>
+</div>
 {% for c in certs %}
 <div class="lms-card" style="margin-bottom:14px">
     <h2>{{ c.domain_name }}</h2>
     <p class="lms-muted">{{ duration_text(c) }} &middot; ID {{ c.code }}</p>
-    <a class="lms-btn lms-btn--sm" href="{{ url_for('lms.cert_download', code=c.code) }}">Download PDF</a>
+    <a class="lms-btn lms-btn--sm" href="{{ url_for('lms.cert_download', code=c.code) }}" target="_blank" rel="noopener">Download PDF</a> {% if c.letter_date %}<a class="lms-btn lms-btn--sm" href="{{ url_for('lms.letter_download', code=c.code) }}" target="_blank"
+        rel="noopener">Recommendation Letter</a>{% endif %}
 </div>
 {% else %}
 <div class="lms-empty"><b>No certificate yet</b>Your certificate appears here once your internship is completed and approved.</div>

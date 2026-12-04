@@ -1,4 +1,4 @@
-{% extends "base.html" %} {% block title %}Verify Certificate | Septaneuron{% endblock %} {% block meta %}
+{% extends "base.html" %} {% block title %}Verify Certificate or Letter | Septaneuron{% endblock %} {% block meta %}
 <meta name="robots" content="noindex, nofollow">{% endblock %} {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='assets/css/verify.css') }}">{% endblock %} {% block content %}
 <div class="vf-ambient" aria-hidden="true">
@@ -7,16 +7,17 @@
     <div class="vf-orb vf-orb--b"></div>
 </div>
 
+{% set doc = 'recommendation letter' if is_letter else 'certificate' %}
 <main class="vf-wrap">
-    <span class="vf-kicker">Septaneuron / Certificate verification</span> {% if row and not row.revoked %}
-    <h1 class="vf-title">Certificate <em>verified.</em></h1>
-    <p class="vf-lead">This certificate was issued by Septaneuron and is valid.</p>
+    <span class="vf-kicker">Septaneuron / Document verification</span> {% if row and not row.revoked %}
+    <h1 class="vf-title">{{ 'Letter' if is_letter else 'Certificate' }} <em>verified.</em></h1>
+    <p class="vf-lead">This {{ doc }} was issued by Septaneuron and is valid.</p>
 
     <section class="vf-card vf-card--ok">
-        <div class="vf-status vf-status--ok"><i class="fa-solid fa-circle-check"></i> Valid certificate</div>
+        <div class="vf-status vf-status--ok"><i class="fa-solid fa-circle-check"></i> Valid {{ doc }}</div>
 
         <div class="vf-field">
-            <span class="vf-label">Awarded to</span>
+            <span class="vf-label">{{ 'Recommended' if is_letter else 'Awarded to' }}</span>
             <strong class="vf-name">{{ row.full_name }}</strong>
         </div>
 
@@ -38,36 +39,41 @@
                 <span class="vf-label">End date</span>
                 <span class="vf-value">{{ row.ends_on[:10] }}</span>
             </div>
+            {% endif %} {% if is_letter and letter_date %}
+            <div class="vf-field">
+                <span class="vf-label">Letter date</span>
+                <span class="vf-value">{{ letter_date }}</span>
+            </div>
             {% endif %}
             <div class="vf-field vf-field--wide">
-                <span class="vf-label">Certificate ID</span>
-                <span class="vf-value vf-mono">{{ row.code }}</span>
+                <span class="vf-label">{{ 'Letter ID' if is_letter else 'Certificate ID' }}</span>
+                <span class="vf-value vf-mono">{{ code if is_letter else row.code }}</span>
             </div>
         </div>
     </section>
 
     {% elif row %}
-    <h1 class="vf-title">Certificate <em class="vf-bad">revoked.</em></h1>
-    <p class="vf-lead">This certificate is no longer valid.</p>
+    <h1 class="vf-title">{{ 'Letter' if is_letter else 'Certificate' }} <em class="vf-bad">revoked.</em></h1>
+    <p class="vf-lead">This {{ doc }} is no longer valid.</p>
     <section class="vf-card vf-card--bad">
         <div class="vf-status vf-status--bad"><i class="fa-solid fa-circle-xmark"></i> Revoked</div>
-        <div class="vf-field"><span class="vf-label">Certificate ID</span><span class="vf-value vf-mono">{{ row.code }}</span></div>
+        <div class="vf-field"><span class="vf-label">{{ 'Letter ID' if is_letter else 'Certificate ID' }}</span><span class="vf-value vf-mono">{{ code if is_letter else row.code }}</span></div>
     </section>
 
     {% elif code %}
     <h1 class="vf-title">Not <em class="vf-bad">found.</em></h1>
-    <p class="vf-lead">No certificate matches this code. Check the ID and try again.</p>
+    <p class="vf-lead">No certificate or recommendation letter matches this code. Check the ID and try again.</p>
     <div class="vf-status vf-status--bad"><i class="fa-solid fa-circle-xmark"></i> Not found</div>
 
     {% else %}
-    <h1 class="vf-title">Verify a <em>certificate.</em></h1>
-    <p class="vf-lead">Enter the Certificate ID printed at the bottom of the certificate, or scan its QR code.</p>
+    <h1 class="vf-title">Verify a <em>document.</em></h1>
+    <p class="vf-lead">Enter the Certificate ID or Recommendation Letter ID printed on your document, or scan its QR code.</p>
     {% endif %}
 
     <form method="post" action="{{ url_for('certs_public.verify_form') }}" class="vf-form">
-        <label for="vfCode">Certificate ID</label>
+        <label for="vfCode">Enter certificate code or recommendation letter code</label>
         <div class="vf-form__row">
-            <input id="vfCode" name="code" placeholder="SEPT-XXXX-XXXX" maxlength="32" autocomplete="off" required>
+            <input id="vfCode" name="code" placeholder="SEPT-XXXX-XXXX or LOR-SEPT-XXXX-XXXX" maxlength="32" autocomplete="off" required>
             <button type="submit">Verify <i class="fa-solid fa-arrow-right"></i></button>
         </div>
     </form>

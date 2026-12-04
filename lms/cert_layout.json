@@ -10,8 +10,8 @@
         "domain": { "box": [830, 905, 1950, 985], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 56 },
         "duration": { "box": [595, 1325, 1210, 1380], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 36 },
         "left_title": { "box": [595, 1398, 1210, 1430], "font": "sans", "color": "#555555", "align": "center", "max_size": 26 },
-        "right_sig": { "box": [1360, 1275, 1880, 1382] },
-        "right_title": { "box": [1312, 1398, 1928, 1430], "font": "sans", "color": "#555555", "align": "center", "max_size": 26 },
+        "right_sig": { "box": [1340, 1215, 1900, 1385] },
+        "right_title": { "box": [1312, 1394, 1928, 1446], "font": "sans_bold", "color": "#333333", "align": "center", "max_size": 38 },
         "qr": { "box": [2008, 1165, 2204, 1360] },
         "cert_code": { "box": [1975, 1535, 2270, 1595], "font": "sans_bold", "color": "#FFFFFF", "align": "left", "max_size": 36 }
     }

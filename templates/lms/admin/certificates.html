@@ -59,6 +59,7 @@
                 <th>Intern</th>
                 <th>Code</th>
                 <th>Duration</th>
+                <th>Letter date</th>
                 <th></th>
             </tr>
         </thead>
@@ -69,8 +70,17 @@
                 <td>{{ c.code }}</td>
                 <td class="lms-muted">{{ duration_text(c) or '—' }}</td>
                 <td>
+                    {% if not c.revoked %}
+                    <form class="inline lms-row" method="post" action="{{ url_for('lms.admin_letter_date', code=c.code) }}">{{ csrf() }}
+                        <input type="date" name="letter_date" value="{{ (c.letter_date or '')[:10] }}" aria-label="Letter date">
+                        <button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">Save</button>
+                    </form>
+                    {% else %}—{% endif %}
+                </td>
+                <td>
                     <div class="lms-row">
-                        {% if not c.revoked %}<a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('lms.cert_download', code=c.code) }}">PDF</a>{% endif %}
+                        {% if not c.revoked %}<a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('lms.cert_download', code=c.code) }}" target="_blank" rel="noopener">PDF</a>{% endif %} {% if not c.revoked and c.letter_date %}<a class="lms-btn lms-btn--ghost lms-btn--sm"
+                            href="{{ url_for('lms.letter_download', code=c.code) }}" target="_blank" rel="noopener">Letter</a>{% endif %}
                         <a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('certs_public.verify', code=c.code) }}" target="_blank" rel="noopener">Verify page</a>
                         <form class="inline" method="post" action="{{ url_for('lms.admin_cert_revoke', code=c.code) }}" data-confirm="{{ 'Restore' if c.revoked else 'Revoke' }} this certificate?">{{ csrf() }}<button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">{{ 'Restore' if c.revoked else 'Revoke' }}</button></form>
                         {% if c.revoked %}

@@ -13,6 +13,7 @@ from .auth import admin_domain_ids, admin_required, current_user, login_required
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"            # no 0/O/1/I, so codes are easy to read out
 SIGNER_TITLE = "HR Manager"            # signature ke neeche ye likha aayega
+LETTER_PREFIX = "LOR-"                 # letter code = LOR- + certificate code
 HR_SIG = "signatures/hr.png"           # poori company ka ek hi signature
 SIG_READ_LIMIT = 700_000
 
@@ -61,6 +62,15 @@ def build_pdf(row):
     return certrender.render_pdf(os.path.join(current_app.root_path, "static", "assets", "certificate-template.png"),
                                  certrender.load_layout(), data, right_sig=right)
 
+def build_letter_pdf(row):
+    code = LETTER_PREFIX + row["code"]
+    data = {"name": row["full_name"], "domain": row["domain_name"],
+            "start": _nice(row["starts_on"]) if row.get("starts_on") else "",
+            "end": _nice(row["ends_on"]) if row.get("ends_on") else "",
+            "date": _nice(row["letter_date"]), "title": SIGNER_TITLE, "code": code,
+            "verify_url": url_for("certs_public.verify", code=code, _external=True)}
+    return certrender.render_letter(os.path.join(current_app.root_path, "static", "assets", "recommendation-template.png"),
+                                    data, sig=_sig(HR_SIG))
 
 # ------------------------------------------------------------------ signature (one for the whole company)
 @bp.route("/account/signature", methods=["GET", "POST"])
@@ -178,6 +188,23 @@ def admin_cert_delete(code):
         flash("Certificate deleted. You can issue a fresh one for this intern.", "success")
     return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
 
+@bp.route("/admin/certificates/<code>/letter-date", methods=["POST"])
+@admin_required
+def admin_letter_date(code):
+    row = supa.one("certificates", code=code.upper())
+    if not row:
+        abort(404)
+    require_domain(row["domain_id"])
+    raw = request.form.get("letter_date", "").strip()
+    try:
+        value = date.fromisoformat(raw).isoformat() if raw else None
+    except ValueError:
+        flash("Enter a valid letter date.", "error")
+        return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
+    supa.update("certificates", {"letter_date": value}, filters={"id": row["id"]})
+    flash("Recommendation letter date saved." if value else "Recommendation letter removed.", "success")
+    return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
+
 # ------------------------------------------------------------------ intern + admin: list and download
 @bp.route("/certificates")
 @login_required
@@ -198,8 +225,22 @@ def cert_download(code):
         ids = admin_domain_ids(user)
         if ids is not None and row["domain_id"] not in ids:
             abort(404)
-    return send_file(io.BytesIO(build_pdf(row)), mimetype="application/pdf", download_name=f"Certificate-{row['code']}.pdf")
+    return send_file(io.BytesIO(build_pdf(row)), mimetype="application/pdf", as_attachment=False, download_name=f"Certificate-{row['code']}.pdf")
 
+@bp.route("/certificates/<code>/letter")
+@login_required
+def letter_download(code):
+    row, user = supa.one("certificates", code=code.upper()), current_user()
+    if not row or row["revoked"] or not row.get("letter_date"):
+        abort(404)
+    if user["role"] == "intern" and row["user_id"] != user["id"]:
+        abort(404)
+    if user["role"] == "admin":
+        ids = admin_domain_ids(user)
+        if ids is not None and row["domain_id"] not in ids:
+            abort(404)
+    return send_file(io.BytesIO(build_letter_pdf(row)), mimetype="application/pdf", as_attachment=False,
+                     download_name=f"Recommendation-Letter-{row['code']}.pdf")
 
 # ------------------------------------------------------------------ public verification
 @pub.route("/verify", methods=["GET", "POST"])
@@ -213,8 +254,14 @@ def verify_form():
 @pub.route("/verify/<code>")
 def verify(code):
     code = code.strip().upper()[:32]
-    row = supa.one("certificates", code=code)
-    resp = current_app.make_response(render_template("verify.html", row=row, code=code, duration=duration_text(row) if row else ""))
+    is_letter = code.startswith(LETTER_PREFIX)
+    row = supa.one("certificates", code=code[len(LETTER_PREFIX):] if is_letter else code)
+    if is_letter and row and not row.get("letter_date"):
+        row = None                                   # letter was never issued
+    resp = current_app.make_response(render_template(
+        "verify.html", row=row, code=code, is_letter=is_letter,
+        duration=duration_text(row) if row else "",
+        letter_date=_nice(row["letter_date"]) if row and row.get("letter_date") else ""))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     resp.headers["Cache-Control"] = "no-store"
     return resp
