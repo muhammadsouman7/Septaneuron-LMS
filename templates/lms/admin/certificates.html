@@ -50,7 +50,50 @@
     {% endif %}
 </form>
 
-{% if certs %}
+{% set eligible = certs|rejectattr('revoked')|list %} {% if eligible %}
+<form method="post" action="{{ url_for('lms.admin_letters_bulk') }}" class="lms-form" data-once style="margin-top:34px">
+    {{ csrf() }}<input type="hidden" name="domain_id" value="{{ domain_id }}">
+    <div class="lms-card" style="margin-bottom:20px">
+        <h2>Recommendation letters</h2>
+        <p class="lms-muted">Pick one date, tick the interns, and the letters are assigned to all of them at once.</p>
+        <div class="lms-grid lms-grid--2">
+            <label>Letter date<input type="date" name="letter_date" required></label>
+        </div>
+    </div>
+    <div class="lms-table-wrap">
+        <table class="lms-table">
+            <thead>
+                <tr>
+                    <th style="width:44px"><input type="checkbox" id="letterAll" aria-label="Select all"></th>
+                    <th>Intern</th>
+                    <th>Current letter date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in eligible %}
+                <tr>
+                    <td><input type="checkbox" name="codes" value="{{ c.code }}" class="letterPick" aria-label="Select {{ c.full_name }}"></td>
+                    <td class="lms-name">{{ c.full_name }}<small>{{ c.code }}</small></td>
+                    <td>{% if c.letter_date %}<span class="lms-badge lms-badge--good">{{ c.letter_date[:10] }}</span>{% else %}<span class="lms-badge">Not assigned</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p style="margin-top:16px"><button class="lms-btn" type="submit">Assign letters to selected</button></p>
+</form>
+<script>
+    (function() {
+        var all = document.getElementById('letterAll');
+        if (!all) return;
+        all.addEventListener('change', function() {
+            document.querySelectorAll('.letterPick').forEach(function(b) {
+                b.checked = all.checked;
+            });
+        });
+    })();
+</script>
+{% endif %} {% if certs %}
 <h2 style="margin:34px 0 12px">Issued ({{ certs|length }})</h2>
 <div class="lms-table-wrap">
     <table class="lms-table">

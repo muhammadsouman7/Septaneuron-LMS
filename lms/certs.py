@@ -205,6 +205,28 @@ def admin_letter_date(code):
     flash("Recommendation letter date saved." if value else "Recommendation letter removed.", "success")
     return redirect(url_for("lms.admin_certs", domain=row["domain_id"]))
 
+@bp.route("/admin/certificates/letters", methods=["POST"])
+@admin_required
+def admin_letters_bulk():
+    domain_id = _uuid(request.form.get("domain_id"))
+    if not domain_id:
+        abort(404)
+    require_domain(domain_id)
+    back = redirect(url_for("lms.admin_certs", domain=domain_id))
+    try:
+        when = date.fromisoformat(request.form.get("letter_date", "")).isoformat()
+    except ValueError:
+        flash("Choose the letter date.", "error")
+        return back
+    wanted = set(request.form.getlist("codes"))
+    rows = [r for r in supa.select("certificates", filters={"domain_id": domain_id})
+            if r["code"] in wanted and not r["revoked"]]
+    for r in rows:
+        supa.update("certificates", {"letter_date": when}, filters={"id": r["id"]})
+    flash(f"{len(rows)} recommendation letter(s) assigned." if rows else "Select at least one intern.",
+          "success" if rows else "warn")
+    return back
+
 # ------------------------------------------------------------------ intern + admin: list and download
 @bp.route("/certificates")
 @login_required
