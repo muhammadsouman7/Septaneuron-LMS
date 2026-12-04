@@ -201,7 +201,7 @@ LETTER_LAYOUT = {
     "date": {"box": [80, 352, 760, 402], "font": "sans", "color": "#0A0A5C", "align": "left", "max_size": 32},
     "body": [80, 505, 1334, 1305],
     "sig": {"box": [80, 1385, 380, 1540]},
-    "title": {"box": [80, 1548, 600, 1598], "font": "sans_bold", "color": "#0A0A5C", "align": "left", "max_size": 34},
+    "title": {"box": [80, 1548, 380, 1598], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 34},
     "code": {"box": [542, 1594, 872, 1630], "font": "sans_bold", "color": "#0A0A5C", "align": "center", "max_size": 26},
     "qr": {"box": [637, 1679, 777, 1819]},
 }
