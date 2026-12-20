@@ -35,7 +35,19 @@
     </div>
 </div>
 
-{% if interns %}
+{% if total %}
+<form method="get" action="{{ url_for('lms.admin_interns') }}" class="lms-row" style="margin-bottom:18px;gap:10px;flex-wrap:wrap">
+    <input type="hidden" name="domain" value="{{ domain_id or '' }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search by name or email…" aria-label="Search interns" style="height:42px;padding:0 16px;min-width:240px;border:1px solid var(--lms-line);border-radius:999px;background:#080d10;color:var(--lms-ink);font:inherit;font-size:13.5px">
+    <select name="status" onchange="this.form.submit()" aria-label="Filter by status" style="height:42px;padding:0 14px;border:1px solid var(--lms-line);border-radius:999px;background:#080d10;color:var(--lms-ink);font:inherit;font-size:13.5px">
+        <option value="" {{ 'selected' if not status }}>All ({{ total }})</option>
+        <option value="active" {{ 'selected' if status == 'active' }}>Active ({{ counts.active }})</option>
+        <option value="pending" {{ 'selected' if status == 'pending' }}>Not signed in yet ({{ counts.pending }})</option>
+        <option value="deactivated" {{ 'selected' if status == 'deactivated' }}>Deactivated ({{ counts.deactivated }})</option>
+    </select>
+    <button class="lms-btn lms-btn--sm" type="submit">Search</button> {% if q or status %}<a class="lms-btn lms-btn--ghost lms-btn--sm" href="{{ url_for('lms.admin_interns', domain=domain_id or '') }}">Clear</a>{% endif %}
+</form>
+{% endif %} {% if interns %}
 <div class="lms-table-wrap">
     <table class="lms-table">
         <thead>
@@ -50,13 +62,33 @@
         <tbody>
             {% for i in interns %}
             <tr>
-                <td class="lms-name">{{ i.full_name }}<small>{{ i.email }}</small></td>
+                <td class="lms-name">{{ i.full_name }}<small>{{ i.email }}</small>
+                    <details style="margin-top:8px">
+                        <summary style="cursor:pointer;font-size:12.5px">Edit details</summary>
+                        <form class="lms-form" method="post" action="{{ url_for('lms.admin_intern_edit', user_id=i.id) }}" style="margin-top:8px" data-once>
+                            {{ csrf() }}
+                            <input type="hidden" name="domain_id" value="{{ domain_id or '' }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <input type="hidden" name="status" value="{{ status }}">
+                            <input name="full_name" value="{{ i.full_name }}" required placeholder="Full name">
+                            <input type="email" name="email" value="{{ i.email }}" required placeholder="Email">
+                            <button class="lms-btn lms-btn--sm" type="submit" data-busy="Saving…">Save</button>
+                        </form>
+                        <form class="lms-form" method="post" action="{{ url_for('lms.admin_intern_set_password', user_id=i.id) }}" style="margin-top:10px" data-confirm="Set a new password for {{ i.email }}?">
+                            {{ csrf() }}
+                            <input type="hidden" name="domain_id" value="{{ domain_id or '' }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <input type="hidden" name="status" value="{{ status }}">
+                            <input name="password" minlength="8" required autocomplete="off" placeholder="New password (min 8 chars)">
+                            <button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">Set password</button>
+                        </form>
+                    </details>
+                </td>
                 {% if domains|length > 1 %}
                 <td class="lms-muted">{{ i.domain_names|join(', ') }}</td>{% endif %}
                 <td>{{ i.n_ok }} / {{ i.n_sub }}</td>
-                <td>{% if not i.is_active %}<span class="lms-badge lms-badge--warn">Deactivated</span>{% elif i.must_change_password %}<span class="lms-badge">Not signed in yet</span>{% else %}<span class="lms-badge lms-badge--good">Active</span>{% endif
-                    %}
-                </td>
+                <td>{% if i.state == 'deactivated' %}<span class="lms-badge lms-badge--warn">Deactivated</span>{% elif i.state == 'pending' %}<span class="lms-badge">Not signed in yet</span>{% else %}<span class="lms-badge lms-badge--good">Active</span>{%
+                    endif %}</td>
                 <td>
                     <div class="actions actions--row">
                         <form class="inline" method="post" action="{{ url_for('lms.admin_intern_reset', user_id=i.id) }}" data-confirm="Send {{ i.email }} a new temporary password by email?">{{ csrf() }}<button class="lms-btn lms-btn--ghost lms-btn--sm" type="submit">Reset password</button></form>
@@ -69,6 +101,8 @@
         </tbody>
     </table>
 </div>
+{% elif total %}
+<div class="lms-empty"><b>No matches</b>No intern matches search/filter.</div>
 {% else %}
 <div class="lms-empty"><b>No interns yet</b>Add your first intern above.</div>
 {% endif %} {% endblock %}

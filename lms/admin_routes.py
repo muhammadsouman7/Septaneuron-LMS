@@ -404,6 +404,8 @@ def _domain_names(user_id):
 def admin_interns():
     user = current_user()
     domain_id = scope_domain(request.args)
+    q = request.args.get("q", "").strip().lower()
+    status = request.args.get("status", "")
     domains, interns, subs = supa.parallel(
         lambda: _domains_for(user),
         lambda: interns_in(domain_id, "*", order="created_at.desc"),
@@ -413,9 +415,17 @@ def admin_interns():
         mine = [s for s in subs if s["intern_id"] == i["id"]]
         i["n_sub"], i["n_ok"] = len(mine), sum(s["status"] == "approved" for s in mine)
         i["domain_names"] = sorted(dnames.get(l["domain_id"], "—") for l in i["intern_domains"])
+        i["state"] = ("deactivated" if not i["is_active"]
+                      else "pending" if i["must_change_password"] else "active")
+    total = len(interns)
+    counts = {k: sum(1 for i in interns if i["state"] == k) for k in ("active", "pending", "deactivated")}
+    if q:
+        interns = [i for i in interns if q in i["full_name"].lower() or q in i["email"].lower()]
+    if status in counts:
+        interns = [i for i in interns if i["state"] == status]
     return render_template("lms/admin/interns.html", interns=interns, domains=domains, domain_id=domain_id,
-                           dnames=dnames, default_pw=default_password())
-
+                           dnames=dnames, default_pw=default_password(),
+                           q=q, status=status, counts=counts, total=total)
 
 def _form_domain():
     domain_id = request.form.get("domain_id") or scope_domain({})
@@ -503,6 +513,20 @@ def admin_intern_reset(user_id):
         flash(f"A new temporary password was emailed to {row['email']}.", "success")
     return redirect(url_for("lms.admin_interns", domain=scope_domain(request.form)))
 
+@bp.route("/admin/interns/<user_id>/password", methods=["POST"])
+@admin_required
+def admin_intern_set_password(user_id):
+    row = _get_intern(user_id)
+    password = request.form.get("password", "")
+    if len(password) < 8:
+        flash("Password must be at least 8 characters.", "error")
+    else:
+        supa.update("users", {"password_hash": hash_password(password), "must_change_password": True,
+                              "failed_attempts": 0, "locked_until": None}, filters={"id": row["id"]})
+        supa.delete("login_attempts", filters=[("key", "eq", attempt_key("email", row["email"]))])
+        flash(f"Password set for {row['email']}. They must change it at next sign-in.", "success")
+    return redirect(url_for("lms.admin_interns", domain=scope_domain(request.form),
+                            q=request.form.get("q", ""), status=request.form.get("status", "")))
 
 @bp.route("/admin/interns/<user_id>/toggle", methods=["POST"])
 @admin_required
@@ -511,6 +535,28 @@ def admin_intern_toggle(user_id):
     supa.update("users", {"is_active": not row["is_active"]}, filters={"id": row["id"]})
     flash(f"{row['email']} was {'deactivated' if row['is_active'] else 'reactivated'}.", "success")
     return redirect(url_for("lms.admin_interns", domain=row["domain_id"]))
+
+@bp.route("/admin/interns/<user_id>/edit", methods=["POST"])
+@admin_required
+def admin_intern_edit(user_id):
+    row = _get_intern(user_id)
+    name = request.form.get("full_name", "").strip()[:100]
+    email = request.form.get("email", "").strip().lower()
+    if not name or not _allowed_email(email):
+        flash("Enter a valid name and email address.", "error")
+    else:
+        clash = supa.one("users", email=email) if email != row["email"] else None
+        if clash and clash["id"] != row["id"]:
+            flash(f"{email} is already used by another account.", "error")
+        else:
+            try:
+                supa.update("users", {"full_name": name, "email": email}, filters={"id": row["id"]})
+            except supa.SupabaseError as exc:
+                flash(_friendly(exc), "error")
+            else:
+                flash(f"{name}'s details were updated.", "success")
+    return redirect(url_for("lms.admin_interns", domain=scope_domain(request.form),
+                            q=request.form.get("q", ""), status=request.form.get("status", "")))
 
 @bp.route("/admin/interns/<user_id>/delete", methods=["POST"])
 @admin_required
